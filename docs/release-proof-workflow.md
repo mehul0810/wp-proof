@@ -8,6 +8,11 @@
 
 Use disposable proof when the worker needs a fast, isolated check of a candidate branch, pull request, tag, or packaged build.
 
+Disposable proof has two runtimes:
+
+- `docker`: the default release-proof path, backed by `wp-env` and Docker.
+- `playground`: the fast no-Docker smoke path, backed by `wp-env --runtime=playground`.
+
 Typical use cases:
 
 - Validate that a candidate installs and activates on a clean WordPress site.
@@ -18,12 +23,12 @@ Typical use cases:
 Expected behavior:
 
 - Generate a temporary `.wp-env.json` from `wp-proof.config.json` and the selected proof target.
-- Start `wp-env` in an isolated workspace.
-- Install and activate the target plugin or theme.
+- Start `wp-env` in an isolated workspace using the configured runtime.
+- Install and activate the target plugin or theme when the runtime supports the configured setup commands.
 - Run configured smoke commands.
 - Export proof artifacts, then stop or destroy the environment unless explicitly kept for debugging.
 
-Disposable proof is the default for CI-like validation and implementation worker handoffs.
+Docker disposable proof is the default for CI-like validation and implementation worker handoffs. Playground disposable proof is appropriate for quick browser/UI smoke where Docker is unavailable or unnecessary.
 
 ### Long-lived Studio parity proof
 
@@ -55,7 +60,7 @@ Minimum MVP gates:
 - WordPress version, PHP version, product version, and proof target are recorded.
 - Product installs and activates without fatal errors.
 - Public entry points load without HTTP 500 responses.
-- Configured WP-CLI smoke commands exit successfully.
+- Configured WP-CLI smoke commands exit successfully when using the Docker runtime.
 - Configured browser or HTTP smoke checks pass when enabled.
 - Debug log is collected and scanned for fatal errors.
 - Evidence bundle is written to a timestamped proof directory.

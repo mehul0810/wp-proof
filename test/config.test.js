@@ -7,6 +7,7 @@ const {
   normalizeConfig,
 } = require('../src/config');
 const { parseArgs } = require('../src/cli');
+const { proofUrl, runtime, wpEnvEnv } = require('../src/process');
 
 const tests = [];
 
@@ -19,6 +20,17 @@ test('defaultConfig infers a plugin slug from cwd', () => {
   assert.equal(config.slug, 'previewshare');
   assert.equal(config.plugin, '.');
   assert.equal(config.php, '8.2');
+  assert.equal(config.runtime, 'docker');
+  assert.deepEqual(config.seed, ['wp plugin activate previewshare']);
+});
+
+test('defaultConfig supports playground runtime without WP-CLI seed', () => {
+  const config = defaultConfig('/tmp/PreviewShare', {
+    runtime: 'playground',
+  });
+
+  assert.equal(config.runtime, 'playground');
+  assert.deepEqual(config.seed, []);
 });
 
 test('generateWpEnvConfig emits wp-env compatible plugin paths', () => {
@@ -57,6 +69,31 @@ test('parseArgs handles inline and positional args', () => {
 
   assert.equal(parsed.config, 'proof.json');
   assert.deepEqual(parsed._, ['cli', 'plugin', 'list']);
+});
+
+test('normalizeConfig rejects unsupported runtimes', () => {
+  assert.throws(
+    () => normalizeConfig({
+      runtime: 'native',
+      plugin: '.',
+      slug: 'example-plugin',
+    }, '/tmp/example-plugin'),
+    /runtime/,
+  );
+});
+
+test('process helpers expose runtime proof environment', () => {
+  const config = normalizeConfig({
+    runtime: 'playground',
+    plugin: '.',
+    slug: 'example-plugin',
+    port: 9010,
+  }, '/tmp/example-plugin');
+
+  assert.equal(runtime(config), 'playground');
+  assert.equal(proofUrl(config), 'http://localhost:9010');
+  assert.equal(wpEnvEnv(config).WP_PROOF_RUNTIME, 'playground');
+  assert.equal(wpEnvEnv(config).WP_PROOF_URL, 'http://localhost:9010');
 });
 
 let failures = 0;

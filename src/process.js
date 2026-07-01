@@ -37,8 +37,22 @@ function commandExists(command) {
   return result.status === 0;
 }
 
-function wpEnvArgs(action, wpEnvFile) {
-  return ['wp-env', action, '--config', wpEnvFile];
+function proofUrl(config) {
+  return `http://localhost:${config.port}`;
+}
+
+function runtime(config) {
+  return config.runtime || 'docker';
+}
+
+function wpEnvArgs(config, action, wpEnvFile) {
+  const args = ['wp-env', action, '--config', wpEnvFile];
+
+  if (action === 'start' && runtime(config) === 'playground') {
+    args.push('--runtime', 'playground');
+  }
+
+  return args;
 }
 
 function wpEnvHome(config) {
@@ -47,18 +61,26 @@ function wpEnvHome(config) {
 
 function wpEnvEnv(config) {
   return {
+    WP_PROOF_RUNTIME: runtime(config),
+    WP_PROOF_URL: proofUrl(config),
     WP_ENV_HOME: wpEnvHome(config),
   };
 }
 
 function runWpEnv(config, action, wpEnvFile) {
-  return run('npx', wpEnvArgs(action, wpEnvFile), {
+  return run('npx', wpEnvArgs(config, action, wpEnvFile), {
     cwd: config.baseDir,
     env: wpEnvEnv(config),
   });
 }
 
 function runWpCli(config, wpEnvFile, args) {
+  if (runtime(config) === 'playground') {
+    const error = new Error('WP-CLI passthrough requires the docker runtime. Playground runtime does not support wp-env run.');
+    error.exitCode = 2;
+    throw error;
+  }
+
   return run('npx', ['wp-env', 'run', 'cli', '--config', wpEnvFile, 'wp', ...args], {
     cwd: config.baseDir,
     env: wpEnvEnv(config),
@@ -79,10 +101,12 @@ function runConfiguredCommand(config, command) {
 
 module.exports = {
   commandExists,
+  proofUrl,
   run,
   runConfiguredCommand,
   runWpCli,
   runWpEnv,
+  runtime,
   wpEnvEnv,
   wpEnvHome,
 };

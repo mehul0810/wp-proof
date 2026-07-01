@@ -10,9 +10,11 @@ const {
 } = require('./config');
 const {
   commandExists,
+  proofUrl,
   runConfiguredCommand,
   runWpCli,
   runWpEnv,
+  runtime,
   wpEnvHome,
 } = require('./process');
 
@@ -63,7 +65,7 @@ function printHelp() {
 Disposable WordPress proof environments for plugin release readiness.
 
 Usage:
-  wp-proof init [--plugin <path>] [--slug <slug>] [--force]
+  wp-proof init [--plugin <path>] [--slug <slug>] [--runtime docker|playground] [--force]
   wp-proof config [--config <path>] [--out <path>] [--force]
   wp-proof doctor [--config <path>]
   wp-proof start|stop|destroy [--config <path>] [--out <path>]
@@ -74,6 +76,7 @@ Usage:
 
 Examples:
   wp-proof init --plugin . --slug previewshare
+  wp-proof init --plugin . --slug previewshare --runtime playground
   wp-proof config
   wp-proof start
   wp-proof cli -- plugin list
@@ -109,21 +112,34 @@ async function commandConfig(options) {
 }
 
 async function commandDoctor(options) {
+  let config = null;
+  let file = null;
+
+  if (options.config && fs.existsSync(path.resolve(process.cwd(), options.config))) {
+    const loaded = loadAndGenerate(options);
+    config = loaded.config;
+    file = loaded.file;
+  }
+
   const checks = [
     ['node', true],
     ['npm', commandExists('npm')],
     ['npx', commandExists('npx')],
-    ['docker', commandExists('docker')],
   ];
+
+  if (!config || runtime(config) === 'docker') {
+    checks.push(['docker', commandExists('docker')]);
+  }
 
   for (const [name, ok] of checks) {
     console.log(`${ok ? 'ok' : 'missing'} ${name}`);
   }
 
-  if (options.config && fs.existsSync(path.resolve(process.cwd(), options.config))) {
-    const { config, file } = loadAndGenerate(options);
+  if (config) {
     console.log(`ok config ${path.relative(process.cwd(), options.config)}`);
     console.log(`ok wp-env ${path.relative(process.cwd(), file)}`);
+    console.log(`runtime ${runtime(config)}`);
+    console.log(`url ${proofUrl(config)}`);
     console.log(`state ${wpEnvHome(config)}`);
   }
 }

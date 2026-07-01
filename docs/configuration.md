@@ -1,6 +1,6 @@
 # Configuration
 
-`wp-proof` uses a project-level `wp-proof.config.json` file as the stable MVP contract between product orchestrators and the Node CLI. The CLI can then generate a `.wp-env` config, run `wp-env`, execute proof steps, and collect evidence.
+`wp-proof` uses a project-level `wp-proof.config.json` file as the stable MVP contract between product orchestrators and the Node CLI. The CLI can then generate a `.wp-env` config, run `wp-env` with either Docker or Playground, execute proof steps, and collect evidence.
 
 The MVP configuration should stay small and explicit. It should describe what to prove, which environment to use, and which checks produce release evidence.
 
@@ -8,6 +8,7 @@ The MVP configuration should stay small and explicit. It should describe what to
 
 ```json
 {
+  "runtime": "docker",
   "plugin": ".",
   "slug": "example-plugin",
   "wp": null,
@@ -32,6 +33,13 @@ The MVP configuration should stay small and explicit. It should describe what to
 ```
 
 ## Field Intent
+
+### `runtime`
+
+Runtime used for the disposable WordPress environment.
+
+- `docker`: default release-proof runtime. Uses `wp-env` with Docker and supports `wp-proof cli` / WP-CLI-backed seed commands.
+- `playground`: fast no-Docker smoke runtime. Uses `wp-env start --runtime playground`; keep seed/proof steps browser or HTTP oriented because `wp-env run` is unavailable.
 
 ### `plugin`
 
@@ -73,9 +81,13 @@ Additional local paths to map into the disposable environment.
 
 Ordered setup commands. Commands that start with `wp ` are executed through `wp-env run cli wp ...`; other commands run from the project directory.
 
+In `playground` runtime, `wp ` commands are not supported. Prefer an empty `seed` list, project-local scripts, or browser-level proof commands.
+
 ### `proof`
 
 Ordered proof commands. Use this for package checks, browser smoke tests, or project-specific validation commands.
+
+Proof commands receive `WP_PROOF_RUNTIME` and `WP_PROOF_URL` environment variables so browser tests can target the active disposable site without hard-coding ports.
 
 ## Current Command Flow
 
@@ -97,6 +109,7 @@ Generation rules:
 - Map `themes` into `themes`.
 - Apply `wp`, `php`, `port`, and `testsPort` when supported by `wp-env`.
 - Set debug constants by default for proof runs.
+- Pass `--runtime playground` only when the project explicitly selects the Playground runtime.
 - Record the generated config in later evidence bundles.
 
 The generated file is an implementation detail. The durable API is `wp-proof.config.json`.

@@ -3,15 +3,18 @@
 Disposable WordPress proof environments for plugin release readiness.
 
 `wp-proof` is a small CLI wrapper around `wp-env` for repeatable localhost
-proof runs. It is intended for product orchestrators and implementation workers
-that need a clean WordPress install for plugin activation, admin smoke tests,
-Playwright screenshots, package checks, and release-readiness evidence.
+proof runs. It supports Docker-backed release proof by default and a lighter
+Playground runtime for fast no-Docker smoke checks. It is intended for product
+orchestrators and implementation workers that need a clean WordPress install
+for plugin activation, admin smoke tests, Playwright screenshots, package
+checks, and release-readiness evidence.
 
 ## Status
 
 MVP scaffold. The current implementation focuses on:
 
 - project config creation,
+- Docker and Playground runtime selection,
 - `.wp-env` config generation,
 - `wp-env` lifecycle wrappers,
 - WP-CLI passthrough,
@@ -40,6 +43,13 @@ wp-proof test
 wp-proof destroy
 ```
 
+Use Playground for a fast no-Docker smoke instance:
+
+```bash
+wp-proof init --plugin . --slug my-plugin --runtime playground --force
+wp-proof start
+```
+
 Run a full proof cycle:
 
 ```bash
@@ -52,6 +62,7 @@ wp-proof proof --destroy
 
 ```json
 {
+  "runtime": "docker",
   "plugin": ".",
   "slug": "my-plugin",
   "wp": null,
@@ -74,6 +85,17 @@ wp-proof proof --destroy
   ]
 }
 ```
+
+## Runtime Strategy
+
+Use `runtime: "docker"` for production release gates. It uses `wp-env` with
+Docker, supports WP-CLI passthrough, and is the closest fit for package,
+database, multisite, and release-readiness checks.
+
+Use `runtime: "playground"` for lightweight smoke tests when Docker is not
+available or when a product worker needs a quick browser-checkable site. It uses
+`wp-env start --runtime playground`. WP-CLI passthrough is intentionally blocked
+in this mode because `wp-env run` is not available for the Playground runtime.
 
 ## Disposable vs Studio Proof
 

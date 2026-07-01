@@ -10,8 +10,13 @@ function inferSlug(cwd = process.cwd()) {
 
 function defaultConfig(cwd = process.cwd(), overrides = {}) {
   const slug = overrides.slug || inferSlug(cwd);
+  const runtime = overrides.runtime || 'docker';
+  const defaultSeed = runtime === 'playground' ? [] : [
+    `wp plugin activate ${slug}`,
+  ];
 
   return {
+    runtime,
     plugin: overrides.plugin || '.',
     slug,
     wp: overrides.wp || null,
@@ -26,9 +31,7 @@ function defaultConfig(cwd = process.cwd(), overrides = {}) {
     },
     extraPlugins: [],
     themes: [],
-    seed: [
-      `wp plugin activate ${slug}`,
-    ],
+    seed: defaultSeed,
     proof: [
       'npm test',
     ],
@@ -54,10 +57,11 @@ function readConfig(cwd = process.cwd(), explicitPath) {
 
 function normalizeConfig(config, baseDir = process.cwd()) {
   const normalized = {
-    ...defaultConfig(baseDir),
+    ...defaultConfig(baseDir, config),
     ...config,
   };
 
+  normalized.runtime = normalized.runtime || 'docker';
   normalized.port = Number(normalized.port);
   normalized.testsPort = Number(normalized.testsPort);
   normalized.extraPlugins = Array.isArray(normalized.extraPlugins) ? normalized.extraPlugins : [];
@@ -73,6 +77,10 @@ function normalizeConfig(config, baseDir = process.cwd()) {
 
   if (!normalized.slug) {
     throw new Error('wp-proof config requires a "slug".');
+  }
+
+  if (!['docker', 'playground'].includes(normalized.runtime)) {
+    throw new Error('wp-proof config "runtime" must be "docker" or "playground".');
   }
 
   return normalized;
